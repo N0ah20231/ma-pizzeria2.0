@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pizzeria Tycoon - Art & Pizza Edition</title>
+    <style>
+        :root {
+            --wood: #8d6e63; --dough: #f3e5ab; --sauce: #d32f2f;
+            --cheese: #f1c40f; --pep: #b71c1c; --mush: #cfd8dc;
+            --paper: #fff9c4; --box: #d7ccc8;
+        }
+        body { font-family: 'Comic Sans MS', cursive, sans-serif; background: #3e2723; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 10px; color: #fff; }
+        
+        .top-ui { width: 100%; max-width: 850px; display: flex; gap: 10px; margin-bottom: 10px; color: #333; }
+        .stat-card { background: #efebe9; padding: 10px; border-radius: 10px; border: 3px solid var(--wood); flex: 1; text-align: center; font-weight: bold; }
+        
+        .dialogue-box { background: var(--paper); padding: 10px; border-radius: 10px; border: 2px solid #bcaa97; width: 100%; max-width: 850px; margin-bottom: 10px; font-style: italic; text-align: center; color: #333; min-height: 40px; }
+        
+        .main-area { display: flex; gap: 20px; width: 100%; max-width: 850px; height: 350px; }
+        .counter { background: #a1887f; flex: 2; border-radius: 20px; display: flex; border: 8px solid var(--wood); position: relative; }
+        
+        #pizza-station { flex: 2; display: flex; align-items: center; justify-content: center; position: relative; }
+        .pizza-base { width: 200px; height: 200px; background: var(--dough); border-radius: 50%; position: relative; border: 2px solid #d7ccc8; }
+        .sauce-layer { width: 90%; height: 90%; background: var(--sauce); border-radius: 50%; position: absolute; top: 5%; left: 5%; display: none; }
+        .cheese-layer { width: 85%; height: 85%; background: var(--cheese); border-radius: 50%; position: absolute; top: 7.5%; left: 7.5%; display: none; opacity: 0.8; }
+        .topping { position: absolute; width: 15px; height: 15px; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+        
+        /* Zone de Dessin sur la Boîte */
+        #box-station { flex: 1.5; background: var(--box); border: 8px solid #a1887f; border-radius: 10px; display: none; flex-direction: column; align-items: center; position: relative; cursor: crosshair; }
+        #canvas-box { background: #efebe9; border: 2px solid #999; box-shadow: 0 4px 0 #bbb; }
+
+        .ing-menu { flex: 0.7; background: rgba(0,0,0,0.1); padding: 8px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid var(--wood); }
+        .ing-btn { background: white; border: 2px solid var(--wood); border-radius: 6px; padding: 5px; cursor: pointer; font-size: 0.7rem; font-weight: bold; color: #333; }
+        .ing-btn.selected { background: #ffcc80; }
+
+        .btn-main { background: #2e7d32; color: white; border: none; padding: 15px 30px; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 1rem; }
+    </style>
+</head>
+<body>
+<!-- Ajoute ceci juste au début de ton <body> -->
+<div id="naming-overlay" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:5000; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+    <h1 style="color:var(--cheese); font-size:2.5rem; text-shadow: 2px 2px 0 #000;">🍕 BIENVENUE CHEF !</h1>
+    <p style="color:white; margin-bottom:20px;">Comment s'appelle votre établissement ?</p>
+    <input type="text" id="shop-name-input" placeholder="Ex: Pizza de l'Espace..." style="padding:15px; border-radius:10px; border:none; font-size:1.2rem; width:250px; text-align:center;">
+    <button class="btn-main" onclick="confirmShopName()" style="margin-top:20px;">OUVRIR LA BOUTIQUE</button>
+</div>
+
+<script>
+    function confirmShopName() {
+        let name = document.getElementById('shop-name-input').value;
+        if(name.trim() === "") name = "Ma Super Pizzeria";
+        
+        // On met à jour l'affichage
+        document.getElementById('mode-text').innerText = "🏠 " + name.toUpperCase();
+        document.getElementById('naming-overlay').style.display = 'none';
+        
+        // On sauvegarde le nom
+        localStorage.setItem('pizzeria_name', name);
+    }
+
+    // Au chargement, on vérifie si un nom existe déjà
+    window.onload = () => {
+        const savedName = localStorage.getItem('pizzeria_name');
+        if(savedName) {
+            document.getElementById('mode-text').innerText = "🏠 " + savedName.toUpperCase();
+            document.getElementById('naming-overlay').style.display = 'none';
+        }
+    };
+</script>
+
+    <div class="top-ui">
+        <div class="stat-card">💰 <span id="money">50.00</span>$</div>
+        <div class="stat-card" id="mode-text">🛠️ PRÉPARATION</div>
+    </div>
+
+    <div class="dialogue-box" id="customer-text">"Bonjour ! Un petit dessin sur la boîte me ferait plaisir."</div>
+
+    <div class="main-area">
+        <div class="counter" id="counter-area">
+            <div id="pizza-station">
+                <div id="active-pizza" class="pizza-base" onclick="handlePizzaClick(event)" style="display: none;">
+                    <div id="sauce-vis" class="sauce-layer"></div>
+                    <div id="cheese-vis" class="cheese-layer"></div>
+                </div>
+            </div>
+            <div class="ing-menu">
+                <button class="ing-btn" onclick="selectTool('sauce')">🍅 Sauce</button>
+                <button class="ing-btn" onclick="selectTool('cheese')">🧀 Fromage</button>
+                <button class="ing-btn" onclick="selectTool('pep')">🥩 Pep</button>
+            </div>
+        </div>
+
+        <div id="box-station">
+            <h4 style="color:#5d4037; margin:5px;">✍️ DESSINE SUR LA BOÎTE</h4>
+            <canvas id="canvas-box" width="220" height="220"></canvas>
+            <button class="ing-btn" onclick="clearCanvas()" style="margin-top:5px;">Effacer</button>
+        </div>
+    </div>
+
+    <button id="btn-start" class="btn-main" onclick="startOrder()">PRENDRE COMMANDE</button>
+    <button id="btn-box" class="btn-main" onclick="goToBox()" style="display:none">PASSER À LA BOÎTE</button>
+    <button id="btn-serve" class="btn-main" onclick="servePizza()" style="display:none">SERVR LA PIZZA</button>
+
+    <script>
+        let game = { money: 50.0 };
+        let pizzaState = { sauce: false, cheese: false, toppings: [] };
+        let activeTool = null, isDrawing = false;
+        const canvas = document.getElementById('canvas-box');
+        const ctx = canvas.getContext('2d');
+
+        function selectTool(t) {
+            activeTool = t;
+            document.querySelectorAll('.ing-btn').forEach(b => b.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+        }
+
+        function startOrder() {
+            document.getElementById('active-pizza').style.display = 'block';
+            document.getElementById('active-pizza').innerHTML = '<div id="sauce-vis" class="sauce-layer"></div><div id="cheese-vis" class="cheese-layer"></div>';
+            document.getElementById('btn-start').style.display = 'none';
+            document.getElementById('btn-box').style.display = 'inline-block';
+            document.getElementById('box-station').style.display = 'none';
+            document.getElementById('counter-area').style.display = 'flex';
+            pizzaState = { sauce: false, cheese: false, toppings: [] };
+            clearCanvas();
+        }
+
+        function handlePizzaClick(e) {
+            if(!activeTool) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const x = e.clientX - rect.left, y = e.clientY - rect.top;
+            if(activeTool === 'sauce' && !pizzaState.sauce) {
+                pizzaState.sauce = true; document.getElementById('sauce-vis').style.display = 'block';
+            } else if(activeTool === 'cheese' && !pizzaState.cheese) {
+                pizzaState.cheese = true; document.getElementById('cheese-vis').style.display = 'block';
+            } else if(activeTool === 'pep') {
+                pizzaState.toppings.push('pep');
+                const t = document.createElement('div'); t.className = 'topping pep'; t.style.background = '#b71c1c';
+                t.style.left = x+"px"; t.style.top = y+"px"; e.currentTarget.appendChild(t);
+            }
+        }
+
+        function goToBox() {
+            document.getElementById('counter-area').style.display = 'none';
+            document.getElementById('box-station').style.display = 'flex';
+            document.getElementById('btn-box').style.display = 'none';
+            document.getElementById('btn-serve').style.display = 'inline-block';
+            document.getElementById('mode-text').innerText = "🖌️ DÉCORATION";
+        }
+
+        // --- Logique Dessin Canvas ---
+        canvas.onmousedown = () => isDrawing = true;
+        canvas.onmouseup = () => isDrawing = false;
+        canvas.onmousemove = (e) => {
+            if (!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#5d4037';
+            ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+            ctx.stroke(); ctx.beginPath();
+            ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+        };
+
+        function clearCanvas() { ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.beginPath(); }
+
+        function servePizza() {
+            game.money += 25.00;
+            alert("Merci pour la pizza et le dessin ! +25.00$");
+            document.getElementById('money').innerText = game.money.toFixed(2);
+            document.getElementById('btn-serve').style.display = 'none';
+            document.getElementById('btn-start').style.display = 'inline-block';
+            document.getElementById('box-station').style.display = 'none';
+            document.getElementById('mode-text').innerText = "🛠️ PRÉPARATION";
+        }
+    </script>
+</body>
+</html>
